@@ -59,7 +59,9 @@ dialog::backdrop{background:#10284cab}dialog .sticker{margin-bottom:24px}
 @media(max-width:710px){.hero{padding-inline:16px;padding-bottom:150px}.avatar{bottom:-36px;scale:.68}.avatar-left{left:14%}.avatar-right{right:14%}}
 @media(max-width:520px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.avatar{animation:none}}
- .claim-code{display:block;width:max-content;max-width:100%;padding:9px 14px;border:1px dashed #5689c5;border-radius:10px;background:#e6f2ff;color:#164b91;font:bold clamp(1.05rem,5vw,1.5rem)/1.4 ui-monospace,monospace;letter-spacing:.06em}
+ .claim-label{display:block;font-weight:750;margin-bottom:5px}
+.claim-input{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #5689c5;border-radius:10px;background:#fff;color:#10254a;font:inherit;margin-bottom:14px}
+.claim-input:focus-visible{outline-color:#164b91}
 button.action{border:0;font:inherit;font-weight:850;cursor:pointer}
 #locker-dialog{width:min(790px,calc(100% - 20px));padding:12px}
 .locker-window{clear:both;width:100%;height:min(65vh,620px);border:0;border-radius:12px;background:#eff6ff}
@@ -91,10 +93,13 @@ button.action{border:0;font:inherit;font-weight:850;cursor:pointer}
 <div class="sticker" aria-hidden="true"></div>
 <h2 id="offer-title"></h2>
 <p id="offer-step"></p>
-<output id="claim-code" class="claim-code" aria-label="Masked claim reference"></output>
+<form id="claim-form">
+<label class="claim-label" for="roblox-username">Enter your Roblox username</label>
+<input id="roblox-username" class="claim-input" name="username" type="text" required minlength="3" maxlength="20" pattern="[A-Za-z0-9]+(_[A-Za-z0-9]+)?" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Roblox username">
 <p id="terms" class="muted" hidden></p>
 <p id="locker-message" role="status" hidden></p>
-<button id="complete-step" class="action" type="button" aria-haspopup="dialog">Complete one step</button>
+<button id="complete-step" class="action" type="submit" aria-haspopup="dialog">Complete one step</button>
+</form>
 </dialog>
 <dialog id="locker-dialog" aria-labelledby="locker-heading">
 <form method="dialog"><button class="close" aria-label="Close sponsored offers" autofocus>×</button></form>
@@ -111,7 +116,9 @@ const dialog = document.querySelector("#offer-dialog");
 const title = document.querySelector("#offer-title");
 const step = document.querySelector("#offer-step");
 const terms = document.querySelector("#terms");
-const claimCode = document.querySelector("#claim-code");
+const claimForm = document.querySelector("#claim-form");
+const usernameInput = document.querySelector("#roblox-username");
+let selectedAmount;
 const lockerDialog = document.querySelector("#locker-dialog");
 const lockerFrame = document.querySelector("#locker-frame");
 const lockerMessage = document.querySelector("#locker-message");
@@ -147,7 +154,16 @@ function loadLocker() {
   return lockerLoad;
 }
 
-completeStep.addEventListener("click", async () => {
+claimForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    sessionStorage.setItem("bloxquest.pendingClaim", JSON.stringify({
+      username: usernameInput.value,
+      amount: selectedAmount
+    }));
+  } catch {
+    // The locker can still open if browser storage is unavailable.
+  }
   if (!selectedTierIsLive) {
     lockerFrame.srcdoc = new TextDecoder().decode(Uint8Array.from(atob(previewSource), char => char.charCodeAt(0)));
     lockerDialog.showModal();
@@ -178,23 +194,22 @@ completeStep.addEventListener("click", async () => {
 lockerDialog.addEventListener("close", () => lockerFrame.removeAttribute("srcdoc"));
 
 const buttons = document.querySelectorAll(".card");
-document.querySelector("#availability").hidden = document.querySelector("#availability").hidden = true;(value => value.trim());
+document.querySelector("#availability").hidden = true;
 
 for (const button of buttons) {
   button.addEventListener("click", () => {
     const amount = Number(button.dataset.amount);
     const tierTerms = termsByTier[amount].trim();
     selectedTierIsLive = true;
+    selectedAmount = amount;
     lockerMessage.hidden = true;
-    const suffix = crypto.getRandomValues(new Uint32Array(1))[0] % 100000000;
-    claimCode.textContent = String(suffix).padStart(8, "0") + "-XXXX";
     const label = amount.toLocaleString("en-US") + " Robux";
     title.textContent = selectedTierIsLive ? "Complete one offer and get " + label : label + " reward preview";
     step.textContent = selectedTierIsLive
       ? "Complete one eligible sponsored offer. Your reward is issued after the completion is confirmed."
       : "Tap Complete one step to preview how the sponsored offers will appear.";
     terms.textContent = tierTerms;
-    terms.hidden = !selectedTierIsLive;
+    terms.hidden = !tierTerms;
     dialog.showModal();
   });
 }
